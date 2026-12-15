@@ -28,9 +28,6 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-
-    // 让 release 也用默认调试签名，保证能直接安装（空壳演示）
-    signingConfig = signingConfigs.getByName("debug")
 }
 
 dependencies {

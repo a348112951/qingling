@@ -7,6 +7,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLDecoder;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -177,14 +178,14 @@ public class PushServer extends NanoHTTPD {
             while ((n = is.read(buf)) != -1) bos.write(buf, 0, n);
             is.close();
             byte[] data = bos.toByteArray();
-            Response.Status status = Response.Status.lookup(code);
-            if (status == null) status = Response.Status.OK;
+            Response.Status status = (code >= 200 && code < 400)
+                    ? Response.Status.OK : Response.Status.INTERNAL_ERROR;
             Response resp = newFixedLengthResponse(status, mime,
                     new ByteArrayInputStream(data), data.length);
             resp.addHeader("Access-Control-Allow-Origin", "*");
             return resp;
         } catch (Exception e) {
-            return newFixedLengthResponse(Response.Status.BAD_GATEWAY, "text/plain",
+            return newFixedLengthResponse(Response.Status.INTERNAL_ERROR, "text/plain",
                     "proxy error: " + e.getMessage());
         } finally {
             if (conn != null) conn.disconnect();
@@ -194,10 +195,10 @@ public class PushServer extends NanoHTTPD {
     /** 处理 POST /action，按 do 字段分发（参考影视仓） */
     private Response handleAction(IHTTPSession session) {
         parseBodyQuietly(session);
-        Map<String, String> p = session.getParameters();
-        String do = getParam(p, "do");
+        Map<String, List<String>> p = session.getParameters();
+        String action = getParam(p, "do");
 
-        switch (do) {
+        switch (action) {
             case "push": {
                 String url = getParam(p, "url");
                 if (url.isEmpty()) return jsonErr("missing url");
@@ -217,7 +218,7 @@ public class PushServer extends NanoHTTPD {
                 return jsonOk();
             }
             default:
-                return jsonErr("unknown do: " + do);
+                return jsonErr("unknown do: " + action);
         }
     }
 
@@ -239,9 +240,11 @@ public class PushServer extends NanoHTTPD {
         return body == null ? "" : body;
     }
 
-    private String getParam(Map<String, String> p, String key) {
-        String v = p.get(key);
-        return v == null ? "" : v.trim();
+    private String getParam(Map<String, List<String>> p, String key) {
+        List<String> v = p.get(key);
+        if (v == null || v.isEmpty()) return "";
+        String s = v.get(0);
+        return s == null ? "" : s.trim();
     }
 
     // ==================== 工具 ====================
