@@ -35,14 +35,32 @@ jobs:
             yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
             "$SDKMANAGER" --install "platforms;android-34" "build-tools;34.0.0" "platform-tools" > /dev/null 2>&1 || true
           else
-            echo "sdkmanager not found; Gradle will auto-download required SDK parts"
+            echo "sdkmanager not found"
           fi
+
+      - name: Make gradlew executable
+        run: chmod +x android/gradlew
 
       - name: Build debug APK
         working-directory: android
         run: |
-          chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon --stacktrace
+          set +e
+          ./gradlew assembleDebug --no-daemon --stacktrace > gradle-out.log 2>&1
+          code=$?
+          cat gradle-out.log
+          if [ $code -ne 0 ]; then
+            {
+              echo "## Gradle 失败摘要"
+              echo '```'
+              grep -i -E "FAILURE|What went wrong|error:|Could not (resolve|find|download|GET)|Execution failed|FAILED|Unresolved reference|Caused by|Deprecated Gradle features|Unsupported|not found" gradle-out.log | head -60
+              echo '```'
+              echo "## 日志末尾 120 行"
+              echo '```'
+              tail -120 gradle-out.log
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit $code
+          fi
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
